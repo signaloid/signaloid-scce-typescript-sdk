@@ -1,6 +1,7 @@
-import type { SuccessMessage } from ".";
+import type { AtLeastOne, SuccessMessage } from ".";
 import type { Tier, TierCapabilities } from "./tiers";
 import type { CursorPaginatedResponse, CursorQueryParams } from "./pagination";
+import type { AnonymizedIRConsent, ShareAnonymizedIRRequest } from "./consent";
 
 export type OrganizationRole = "Owner" | "Member";
 export type OrganizationUserStatus = "Active" | "Pending";
@@ -37,6 +38,7 @@ export type OrganizationDetails = TierCapabilities & {
 	Statistics: OrganizationStatistics;
 	CreatedAt: string;
 	UpdatedAt: string;
+	ShareAnonymizedIR?: AnonymizedIRConsent;
 };
 
 export type CreateOrganizationRequest = {
@@ -53,6 +55,13 @@ export type CreateOrganizationResponse = {
 	DedicatedInstanceName?: string;
 	CreatedAt: string;
 } & SuccessMessage;
+
+export type UpdateOrganizationRequest = AtLeastOne<{
+	Name?: string;
+	ShareAnonymizedIR?: ShareAnonymizedIRRequest;
+}>;
+
+export type UpdateOrganizationResponse = OrganizationDetails & SuccessMessage;
 
 export type OrganizationUser = {
 	UserID: string;

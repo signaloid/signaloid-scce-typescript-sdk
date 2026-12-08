@@ -3,6 +3,8 @@ import {
 	OrganizationDetails,
 	CreateOrganizationRequest,
 	CreateOrganizationResponse,
+	UpdateOrganizationRequest,
+	UpdateOrganizationResponse,
 	ListOrganizationUsersQueryParams,
 	ListOrganizationUsersResponse,
 	InviteUserRequest,
@@ -30,6 +32,17 @@ export class OrganizationsManager {
 
 	public async create(payload: CreateOrganizationRequest): Promise<CreateOrganizationResponse> {
 		const response = await this.client.post<CreateOrganizationResponse>("/organizations", payload);
+		return response.data;
+	}
+
+	public async update(
+		organizationID: string,
+		payload: UpdateOrganizationRequest,
+	): Promise<UpdateOrganizationResponse> {
+		const response = await this.client.patch<UpdateOrganizationResponse>(
+			`/organizations/${organizationID}`,
+			payload,
+		);
 		return response.data;
 	}
 

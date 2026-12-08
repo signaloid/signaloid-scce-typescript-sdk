@@ -157,6 +157,8 @@ export type BuildDetails = {
 	 */
 	MaxDurationSeconds?: number;
 	IsPublic?: boolean;
+	/** Read-only. Whether the build's anonymized IR is shared with Signaloid. */
+	CollectAnonymizedIR?: boolean;
 	Stats?: BuildStats;
 };
 

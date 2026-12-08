@@ -1,6 +1,7 @@
 import type { SuccessMessage } from ".";
 import type { Tier, TierCapabilities } from "./tiers";
 import type { CursorPaginatedResponse, CursorQueryParams } from "./pagination";
+import type { AnonymizedIRConsent, ShareAnonymizedIRRequest } from "./consent";
 
 export type UserPreferences = {
 	UpdatedAt: number;
@@ -56,6 +57,10 @@ export type UserDetails = TierCapabilities & {
 	Role?: string | null;
 	Industry?: string | null;
 	Tier: Tier;
+	/** Present only for a member of an organization. */
+	OrganizationID?: string;
+	/** Applies only to a user without an organization. */
+	ShareAnonymizedIR?: AnonymizedIRConsent;
 	[key: string]: any;
 };
 
@@ -82,6 +87,8 @@ export type UserPatchRequest = {
 	// null clears the stored value, an omitted key leaves it unchanged
 	Role?: string | null;
 	Industry?: string | null;
+	/** The API refuses it with 403 from a member of an organization. */
+	ShareAnonymizedIR?: ShareAnonymizedIRRequest;
 };
 
 // the only preferences the API removes; it ignores any other ?remove= value
@@ -110,6 +117,7 @@ export type UserUpdateResponse = {
 	OnboardingState?: UserOnboardingState;
 	Role?: string;
 	Industry?: string;
+	ShareAnonymizedIR?: AnonymizedIRConsent;
 } & SuccessMessage;
 
 /**

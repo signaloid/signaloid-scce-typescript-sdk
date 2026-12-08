@@ -1,4 +1,3 @@
-// Fixtures for unit tests of paginated lists. tsconfig.json leaves it out of the SDK build.
 import type { AxiosInstance } from "axios";
 import type { Pagination } from "../types/pagination";
 
@@ -24,4 +23,9 @@ export function stubGet(pages: Record<string, unknown>) {
 export function stubClient(pages: Record<string, unknown>) {
 	const get = stubGet(pages);
 	return { client: { get } as unknown as AxiosInstance, get };
+}
+
+export function stubPatchClient<T>(data: T) {
+	const patch = jest.fn(async () => ({ data }));
+	return { client: { patch } as unknown as AxiosInstance, patch };
 }
