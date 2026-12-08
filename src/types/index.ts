@@ -88,5 +88,6 @@ export type * from "./github";
 export type * from "./organizations";
 export type * from "./plotting";
 export type * from "./tiers";
+export type * from "./consent";
 export type * from "./realtime";
 export type * from "./pagination";

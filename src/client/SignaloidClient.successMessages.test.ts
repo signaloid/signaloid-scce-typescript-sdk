@@ -49,6 +49,7 @@ describe("success messages returned as the API sends them", () => {
 		["webhooks.update", (c: SignaloidClient) => c.webhooks.update("whk_1", { URL: "https://example.com" })],
 		["webhooks.enable", (c: SignaloidClient) => c.webhooks.enable("whk_1")],
 		["subscriptions.update", (c: SignaloidClient) => c.subscriptions.update({ Tier: "ProTier" })],
+		["organizations.update", (c: SignaloidClient) => c.organizations.update("org_1", { Name: "Renamed" })],
 	])("%s types the API's message on the response", async (_name, call) => {
 		const message: string = (await call(jwtClient)).message;
 
