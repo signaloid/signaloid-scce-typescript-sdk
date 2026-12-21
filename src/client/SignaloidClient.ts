@@ -5,7 +5,7 @@ import { getDefaultEndpoints } from "../constants/endpoints";
 import { BuildsManager } from "../builds/BuildsManager";
 import axios from "axios";
 import { RepositoriesManager } from "../repositories/RepositoryManager";
-import { SdkError } from "../errors/SdkError";
+import { isGatewayErrorCode, SdkError } from "../errors/SdkError";
 import { TasksManager } from "../tasks/TasksManager";
 import { ERROR_CODES, STATUS_ERROR_CODES } from "../errors/codes";
 import { CoresManager } from "../cores/CoresManager";
@@ -23,6 +23,8 @@ import { WebhooksManager } from "../webhooks/WebhooksManager";
 import { OrganizationsManager } from "../organizations/OrganizationsManager";
 import { DatasourcesManager } from "../datasources/DatasourcesManager";
 import { TiersManager } from "../tiers/TiersManager";
+import { VersionsManager } from "../versions/VersionsManager";
+import { requiresSession } from "./sessionOnlyRoutes";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ASCTIME_DATE = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) ([A-Z][a-z]{2}) {1,2}(\d{1,2}) (\d{2}):(\d{2}):(\d{2}) (\d{4})$/;
@@ -81,6 +83,7 @@ export class SignaloidClient {
 	public organizations: OrganizationsManager;
 	public datasources: DatasourcesManager;
 	public tiers: TiersManager;
+	public versions: VersionsManager;
 
 	constructor(authOptions: AuthOptions, clientOptions?: Partial<ClientOptions>) {
 		const endpoints = {
@@ -99,21 +102,12 @@ export class SignaloidClient {
 			transitional: { clarifyTimeoutError: true },
 		});
 
-		// Authentication configuration
-		const AUTH_CONFIG = {
-			// Default auth required (Cognito/JWT only) - these correspond to defaultMethodOptions in CDK
-			DEFAULT_AUTH_PATHS: ["/subscriptions"],
-		};
-
 		// Auth compatibility interceptor
 		signaloidApiClient.interceptors.request.use(async (config) => {
 			const url = config.url || "";
+			const method = config.method?.toUpperCase() || "GET";
 
-			// Check if URL requires default auth
-			const requiresDefaultAuth = AUTH_CONFIG.DEFAULT_AUTH_PATHS.some((path) => url.startsWith(path));
-
-			if (requiresDefaultAuth && !this.auth.isCompatibleWithDefaultAuth()) {
-				const method = config.method?.toUpperCase() || "GET";
+			if (requiresSession(method, url) && !this.auth.isCompatibleWithDefaultAuth()) {
 				throw new SdkError(
 					ERROR_CODES.AUTH_UNSUPPORTED_METHOD,
 					`${method} ${url} requires email/password or JWT authentication. API key authentication is not supported for this endpoint.`,
@@ -175,7 +169,7 @@ export class SignaloidClient {
 				}
 				if (err.response) {
 					const { status, data } = err.response;
-					const body: { message?: string; error?: unknown } =
+					const body: { message?: string; error?: unknown; code?: unknown } =
 						(typeof data === "object" && data) || {};
 					const message = body.message || err.message;
 
@@ -186,9 +180,14 @@ export class SignaloidClient {
 							: (STATUS_ERROR_CODES[status] ?? ERROR_CODES.API_FATAL);
 					const errorType = typeof body.error === "string" ? body.error : undefined;
 					const retryAfter = parseRetryAfter(err.response.headers?.["retry-after"]);
+					const gatewayCode = isGatewayErrorCode(body.code) ? body.code : undefined;
 
 					return Promise.reject(
-						new SdkError(code, message, body, status, { errorType, retryAfter }),
+						new SdkError(code, message, body, status, {
+							errorType,
+							retryAfter,
+							gatewayCode,
+						}),
 					);
 				}
 
@@ -237,6 +236,7 @@ export class SignaloidClient {
 		this.webhooks = new WebhooksManager(signaloidApiClient);
 		this.organizations = new OrganizationsManager(signaloidApiClient);
 		this.tiers = new TiersManager(signaloidApiClient);
+		this.versions = new VersionsManager(signaloidApiClient);
 		this.datasources = new DatasourcesManager(this.auth, this.users);
 		this.tasks = new TasksManager(
 			signaloidApiClient,

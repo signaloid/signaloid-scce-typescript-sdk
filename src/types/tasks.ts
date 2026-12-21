@@ -22,6 +22,12 @@ export type CreateTaskRequest = {
 	MaxDurationSeconds?: number;
 };
 
+/**
+ * The body of `createPublicTask()`. A public Task runs as the Build's owner, so it mounts only the
+ * Build's `DefaultDataSources`, and the API refuses a request that sets `DataSources`.
+ */
+export type CreatePublicTaskRequest = Omit<CreateTaskRequest, "DataSources"> & { DataSources?: never };
+
 export type CreateTaskResponse = {
 	TaskID: string;
 } & SuccessMessage;
@@ -32,7 +38,11 @@ export type TaskStatusTransition = {
 	Message?: string;
 };
 
-/** A task takes at most 50 data sources. */
+/**
+ * A task takes at most 50 data sources. A `Drive` is replaced with the data sources it lists,
+ * each mounted under the Drive's `Location`, and the Task stores the result. After that, every
+ * data source must be of a `MountableResourceType`, or creating the Task fails with a 400.
+ */
 export type TaskDataSource = {
 	Object?: "DataSource";
 	/** Relative path inside the guest directory, as for `DataSource.Location`. */

@@ -68,7 +68,7 @@ describe("FilesManager", () => {
 			// First ensure a file exists
 			await filesManager.upload("test-stat-file.txt", "test content for stat");
 
-			const result = (await filesManager.get("test-stat-file.txt")) as FileItem;
+			const result = await filesManager.get("test-stat-file.txt");
 
 			expect(result).toBeDefined();
 			expect(typeof result.LastModified).toBe("number");
@@ -80,14 +80,12 @@ describe("FilesManager", () => {
 		});
 
 		it("includes DownloadURL when download=true", async () => {
-			const result = (await filesManager.get("test-stat-file.txt", true)) as FileItem;
+			const body = await filesManager.get("test-stat-file.txt", true);
 
-			expect(result).toBeDefined();
-			// When download=true, the response includes a presigned DownloadURL
-			if (result.DownloadURL) {
-				expect(typeof result.DownloadURL).toBe("string");
-				expect(result.DownloadURL).toContain("https://");
-			}
+			// The body comes back unparsed: a string in Node, which these tests run in.
+			expect(typeof body).toBe("string");
+			const result = JSON.parse(body as string) as FileItem;
+			expect(result.DownloadURL).toContain("https://");
 		});
 
 		it("returns 404 for non-existent file", async () => {

@@ -196,7 +196,8 @@ export class BuildsManager {
 			userId = (await this.users.me()).UserID;
 		}
 
-		const channel = await this.realtime.channel(`build-status/${userId}`).subscribe();
+		// The backend publishes to, and the realtime authorizer allows, only the channel named by the ID's suffix.
+		const channel = await this.realtime.channel(`build-status/${idToChannelName(userId)}`).subscribe();
 		let isResolved = false; // Prevent multiple resolutions
 
 		try {

@@ -9,6 +9,7 @@ import {
 	TaskOutputs,
 	OutputStream,
 	CreateTaskRequest,
+	CreatePublicTaskRequest,
 } from "../types/tasks";
 import { AuthManager } from "../auth/AuthManager";
 import { RealtimeClient } from "../realtime/RealtimeClient";
@@ -258,7 +259,14 @@ export class TasksManager {
 		return response.data;
 	}
 
-	public async createPublicTask(buildID: string, payload: CreateTaskRequest): Promise<CreateTaskResponse> {
+	/**
+	 * Creates a Task on a public Build, without authentication. The Task runs as the Build's owner
+	 * and mounts only the Build's default data sources, so the payload cannot set `DataSources`.
+	 */
+	public async createPublicTask(
+		buildID: string,
+		payload: CreatePublicTaskRequest = {},
+	): Promise<CreateTaskResponse> {
 		const response = await this.client.post<CreateTaskResponse>(`/builds/${buildID}/tasks/public`, payload);
 		return response.data;
 	}

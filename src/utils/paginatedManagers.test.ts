@@ -2,7 +2,7 @@ import { BuildsManager } from "../builds/BuildsManager";
 import { KeysManager } from "../keys/KeysManager";
 import { OrganizationsManager } from "../organizations/OrganizationsManager";
 import type { OrganizationPendingUser, OrganizationUser } from "../types/organizations";
-import { UsersManager } from "../users/UsersManager";
+import { LOGS_TIMEOUT_MS, UsersManager } from "../users/UsersManager";
 import { WebhooksManager } from "../webhooks/WebhooksManager";
 import { paginationBlock, stubClient } from "./testPages";
 
@@ -100,13 +100,51 @@ describe("paginated listings", () => {
 		await new UsersManager(client).getLogs("usr_1", { cursor: "tok", limit: 50, startTime: 1000 });
 		expect(get).toHaveBeenCalledWith("/users/usr_1/logs", {
 			params: { cursor: "tok", limit: 50, startTime: 1000 },
+			timeout: LOGS_TIMEOUT_MS,
 		});
 	});
 
 	it("users.getLogs sends a start time of 0", async () => {
 		const { client, get } = stubClient({ "": page({ logs: [], totalResults: 0 }) });
 		await new UsersManager(client).getLogs("usr_1", { startTime: 0 });
-		expect(get).toHaveBeenCalledWith("/users/usr_1/logs", { params: { startTime: 0 } });
+		expect(get).toHaveBeenCalledWith("/users/usr_1/logs", {
+			params: { startTime: 0 },
+			timeout: LOGS_TIMEOUT_MS,
+		});
+	});
+
+	it("users.getLogs sends source, keyId and several actions as one comma-separated value", async () => {
+		const { client, get } = stubClient({ "": page({ logs: [], totalResults: 0 }) });
+		await new UsersManager(client).getLogs("usr_1", {
+			source: "api",
+			action: ["CoreCreate", "CoreDelete"],
+			keyId: "3f9c0a7e1b2d4c5f8a6e9d0b1c2a3f4e",
+		});
+		expect(get).toHaveBeenCalledWith("/users/usr_1/logs", {
+			params: {
+				source: "api",
+				action: "CoreCreate,CoreDelete",
+				keyId: "3f9c0a7e1b2d4c5f8a6e9d0b1c2a3f4e",
+			},
+			timeout: LOGS_TIMEOUT_MS,
+		});
+	});
+
+	it("users.getLogs sends one action as it is, and leaves out an empty list", async () => {
+		const { client, get } = stubClient({ "": page({ logs: [], totalResults: 0 }) });
+		await new UsersManager(client).getLogs("usr_1", { action: "RepositoryConnect" });
+		await new UsersManager(client).getLogs("usr_1", { action: [] });
+		expect(get.mock.calls.map(([, config]) => config?.params)).toEqual([
+			{ action: "RepositoryConnect" },
+			{},
+		]);
+	});
+
+	it("users.getLogActions gets the action names", async () => {
+		const reply = { actions: [{ name: "SignIn", source: "console", description: "Signed in" }] };
+		const { client, get } = stubClient({ "": reply });
+		await expect(new UsersManager(client).getLogActions()).resolves.toEqual(reply);
+		expect(get).toHaveBeenCalledWith("/logs/actions");
 	});
 
 	it("organizations.listUsers keeps only the list asked for from an API without paginated lists", async () => {
