@@ -18,6 +18,35 @@ export function encodeStoragePath(path: string): string {
 	return path.split("/").map(encodeURIComponent).join("/");
 }
 
+/** Converts upload content into a body that axios sends byte for byte. */
+function toUploadBody(content: Blob | ArrayBuffer | ArrayBufferView | string): Blob | ArrayBuffer | ArrayBufferView {
+	if (typeof content === "string") {
+		return new Blob([content]); // Its size is the UTF-8 byte length.
+	}
+	if (content instanceof Blob || content instanceof ArrayBuffer) {
+		return content;
+	}
+	if (ArrayBuffer.isView(content)) {
+		return viewedBytes(content);
+	}
+	throw new Error("Unsupported content type");
+}
+
+/**
+ * axios sends a Node `Buffer`'s own bytes, but a typed array's whole underlying buffer, and it serializes a
+ * `SharedArrayBuffer` as JSON. So pass exactly the viewed bytes, copying them only when there is no other way.
+ */
+function viewedBytes(view: ArrayBufferView): ArrayBuffer | ArrayBufferView {
+	if (typeof Buffer !== "undefined") {
+		// A Buffer over the same memory: no copy, and it also accepts a SharedArrayBuffer.
+		return Buffer.from(view.buffer, view.byteOffset, view.byteLength);
+	}
+	if (view.buffer instanceof ArrayBuffer && view.byteOffset === 0 && view.byteLength === view.buffer.byteLength) {
+		return view.buffer;
+	}
+	return new Uint8Array(view.buffer, view.byteOffset, view.byteLength).slice().buffer;
+}
+
 export class FilesManager {
 	constructor(private readonly client: AxiosInstance) {}
 
@@ -41,7 +70,18 @@ export class FilesManager {
 		);
 	}
 
-	public async get(path: string, download?: boolean): Promise<FileItem | Blob> {
+	/**
+	 * Gets a File's metadata.
+	 *
+	 * With `download` set, the API returns a JSON body that includes a presigned `DownloadURL`,
+	 * valid for 900 seconds. That body is returned unparsed: in browsers it is a `Blob`, and in
+	 * Node it is a string. Parse it to read `DownloadURL`, for example
+	 * `JSON.parse(String(await client.files.get(path, true)))` in Node.
+	 */
+	public async get(path: string, download?: false): Promise<FileItem>;
+	public async get(path: string, download: true): Promise<Blob | string>;
+	public async get(path: string, download?: boolean): Promise<FileItem | Blob | string>;
+	public async get(path: string, download?: boolean): Promise<FileItem | Blob | string> {
 		const params: Record<string, string> = {};
 		if (download) {
 			params.download = "true";
@@ -54,18 +94,16 @@ export class FilesManager {
 		return response.data;
 	}
 
-	public async upload(path: string, content: File | Blob | ArrayBuffer | string): Promise<{ message: string }> {
-		// Calculate size based on content type
-		let size: number;
-		if (typeof content === "string") {
-			size = new TextEncoder().encode(content).length;
-		} else if (content instanceof File || content instanceof Blob) {
-			size = content.size;
-		} else if (content instanceof ArrayBuffer) {
-			size = content.byteLength;
-		} else {
-			throw new Error("Unsupported content type");
-		}
+	/**
+	 * Uploads `content` to `path`. `content` may be a string, a `File` or `Blob`, an `ArrayBuffer`,
+	 * or a typed array such as a `Uint8Array` or a Node `Buffer`. It must be at least 1 byte long.
+	 */
+	public async upload(
+		path: string,
+		content: File | Blob | ArrayBuffer | ArrayBufferView | string,
+	): Promise<{ message: string }> {
+		const body = toUploadBody(content);
+		const size = body instanceof Blob ? body.size : body.byteLength;
 		if (size === 0) {
 			throw new Error("Cannot upload an empty file: the API requires at least 1 byte");
 		}
@@ -83,16 +121,9 @@ export class FilesManager {
 			throw new Error("The API did not return an UploadURL for the file upload");
 		}
 
-		// Convert content to appropriate format for upload
-		let uploadContent: Blob | ArrayBuffer | string = content;
-
-		if (typeof content === "string") {
-			uploadContent = new Blob([content], { type: "text/plain" });
-		}
-
 		// Upload to the presigned URL. axios rejects on a non-2xx status.
 		try {
-			await axios.put(uploadData.UploadURL, uploadContent, {
+			await axios.put(uploadData.UploadURL, body, {
 				headers: {
 					"Content-Type": "application/octet-stream",
 				},

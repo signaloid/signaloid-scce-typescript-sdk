@@ -62,6 +62,12 @@ export type AtLeastOne<T> = { [K in keyof T]-?: Required<Pick<T, K>> & Partial<O
 
 export type ResourceType = "Bucket" | "Drive" | "SignaloidCloudStorage";
 
+/**
+ * The data source types a Task can mount. A Drive is not one. Creating a Task replaces each Drive
+ * with the data sources it lists, so a new Drive can list only these types.
+ */
+export type MountableResourceType = Exclude<ResourceType, "Drive">;
+
 export type DataSource = {
 	Object: "DataSource";
 	ResourceID: string;
@@ -88,6 +94,7 @@ export type * from "./github";
 export type * from "./organizations";
 export type * from "./plotting";
 export type * from "./tiers";
+export type * from "./versions";
 export type * from "./consent";
 export type * from "./realtime";
 export type * from "./pagination";

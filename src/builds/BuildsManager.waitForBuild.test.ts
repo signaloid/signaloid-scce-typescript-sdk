@@ -97,3 +97,27 @@ describe("BuildsManager.waitForBuild", () => {
 		).rejects.toThrow("401 Unauthorized");
 	});
 });
+
+describe("BuildsManager.waitForBuildAndGetOutputs", () => {
+	it("subscribes to the channel named by the user ID's suffix, which the backend publishes to", async () => {
+		const { client, get } = stubClient("usr_me", ["In Progress"]);
+		get.mockResolvedValueOnce({ data: { BuildID: BUILD_ID, Outputs: {} } } as never);
+		const handlers: Record<string, (msg: unknown) => void> = {};
+		const subscription = {
+			on: (event: string, cb: (msg: unknown) => void) => (handlers[event] = cb),
+			close: jest.fn(),
+		};
+		const { realtime, channel } = stubRealtime(async () => subscription);
+
+		const wait = new BuildsManager(client, realtime, auth, users).waitForBuildAndGetOutputs(BUILD_ID);
+		await new Promise((resolve) => setImmediate(resolve));
+		handlers.message({
+			EventType: "build-status",
+			Timestamp: "t",
+			Data: { BuildID: BUILD_ID, Status: "Completed" },
+		});
+
+		await expect(wait).resolves.toMatchObject({ status: "Completed" });
+		expect(channel).toHaveBeenCalledWith("build-status/me");
+	});
+});

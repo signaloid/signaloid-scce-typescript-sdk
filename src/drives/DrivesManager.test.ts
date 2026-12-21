@@ -1,7 +1,6 @@
 import { createClient } from "../client/createClient";
 import { DrivesManager } from "./DrivesManager";
-import { DriveRequest } from "../types/drives";
-import { DataSource } from "../types";
+import { DriveDataSource, DriveRequest } from "../types/drives";
 
 describe("DrivesManager", () => {
 	let drivesManager: DrivesManager;
@@ -30,7 +29,7 @@ describe("DrivesManager", () => {
 	});
 
 	it("creates a drive", async () => {
-		const dataSources: DataSource[] = [
+		const dataSources: DriveDataSource[] = [
 			{
 				Object: "DataSource",
 				ResourceID: "test-bucket",

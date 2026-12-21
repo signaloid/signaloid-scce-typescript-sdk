@@ -50,6 +50,7 @@ export const ERROR_CODES = {
 	PAGINATION_STALLED: "PAGINATION_STALLED", // the API stopped advancing a list
 
 	// API errors
+	API_FEATURE_UNSUPPORTED: "API_FEATURE_UNSUPPORTED", // the API deployment predates what was asked of it
 	API_NETWORK_ERROR: "API_NETWORK_ERROR",
 	API_TIMEOUT: "API_TIMEOUT",
 	API_BAD_REQUEST: "API_BAD_REQUEST", // 400

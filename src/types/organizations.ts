@@ -43,7 +43,6 @@ export type OrganizationDetails = TierCapabilities & {
 
 export type CreateOrganizationRequest = {
 	Name: string;
-	DedicatedInstanceName?: string;
 };
 
 export type CreateOrganizationResponse = {
@@ -52,7 +51,6 @@ export type CreateOrganizationResponse = {
 	Tier: Tier;
 	Role: OrganizationRole;
 	DedicatedInstance: boolean;
-	DedicatedInstanceName?: string;
 	CreatedAt: string;
 } & SuccessMessage;
 

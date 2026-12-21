@@ -60,6 +60,26 @@ describe("SignaloidClient error mapping", () => {
 		});
 	});
 
+	it.each([
+		[403, "RouteNotFound"],
+		[401, "AccessDenied"],
+		[401, "Unauthenticated"],
+		[502, "GatewayError"],
+	])("reads the gateway code of a %i", async (status, code) => {
+		canned = { status, body: { error: "Error", code, message: "Refused." } };
+
+		await expect(client.tiers.list()).rejects.toMatchObject({ status, gatewayCode: code });
+	});
+
+	// A 403 a service sends to refuse the request has no code
+	it.each([undefined, 42, "ConditionalCheckFailed"])("leaves gatewayCode unset for the code %p", async (code) => {
+		canned = { status: 403, body: { error: "Forbidden", code, message: "Refused." } };
+
+		const error = await client.tiers.list().catch((e) => e);
+		expect(error).toMatchObject({ status: 403, errorType: "Forbidden" });
+		expect(error.gatewayCode).toBeUndefined();
+	});
+
 	it("reads a Retry-After given as an HTTP date", async () => {
 		canned = {
 			status: 429,
